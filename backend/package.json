@@ -1,0 +1,32 @@
+﻿{
+  "name": "inventarioweb-backend",
+  "version": "1.0.0",
+  "description": "Backend API para InventarioWeb",
+  "main": "server.js",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js"
+  },
+  "keywords": [
+    "inventario",
+    "ventas",
+    "compras",
+    "clientes",
+    "sql-server",
+    "express"
+  ],
+  "author": "JDionicio",
+  "license": "ISC",
+  "dependencies": {
+    "bcryptjs": "^3.0.0",
+    "cors": "^2.8.5",
+    "dotenv": "^17.0.0",
+    "express": "^5.0.0",
+    "express-validator": "^7.0.0",
+    "jsonwebtoken": "^9.0.0",
+    "mssql": "^12.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  }
+}
