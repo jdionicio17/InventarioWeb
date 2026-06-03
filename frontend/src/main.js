@@ -4,8 +4,12 @@ import { initTheme } from "./utils/theme";
 import { renderLogin } from "./pages/login";
 import { renderDashboard } from "./pages/dashboard";
 import { renderProductos } from "./pages/productos";
+import { renderClientes } from "./pages/clientes";
+import { renderUsuarios } from "./pages/usuarios";
 import { renderVentas } from "./pages/ventas";
+import { renderCompras } from "./pages/compras";
 import { renderInventario } from "./pages/inventario";
+import { renderBackups } from "./pages/backups";
 import { renderGenericPage } from "./pages/generic";
 
 initTheme();
@@ -43,8 +47,23 @@ function router() {
     return;
   }
 
+  if (route === "#/clientes") {
+    renderClientes();
+    return;
+  }
+
+  if (route === "#/usuarios") {
+    renderUsuarios();
+    return;
+  }
+
   if (route === "#/ventas") {
     renderVentas();
+    return;
+  }
+
+  if (route === "#/compras") {
+    renderCompras();
     return;
   }
 
@@ -53,23 +72,8 @@ function router() {
     return;
   }
 
-  if (route === "#/usuarios") {
-    renderGenericPage("Usuarios", "Usuarios", "Gestión de usuarios internos del sistema.", "group");
-    return;
-  }
-
-  if (route === "#/clientes") {
-    renderGenericPage("Clientes", "Clientes", "Registro y administración de clientes.", "groups");
-    return;
-  }
-
-  if (route === "#/compras") {
-    renderGenericPage("Compras", "Compras", "Registro de compras y abastecimiento de inventario.", "shopping_cart");
-    return;
-  }
-
   if (route === "#/backups") {
-    renderGenericPage("Backups", "Backups", "Registro administrativo de respaldos realizados.", "backup");
+    renderBackups();
     return;
   }
 

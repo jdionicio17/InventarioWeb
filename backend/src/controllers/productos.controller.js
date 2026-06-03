@@ -1,35 +1,37 @@
 ﻿const { getConnection, sql } = require("../config/db");
 
 const listarProductos = async (req, res) => {
-    try {
-        const pool = await getConnection();
+  try {
+    const pool = await getConnection();
 
-        const result = await pool.request().query(`
+    const result = await pool.request().query(`
       SELECT 
-        IdProducto,
-        Codigo,
-        Nombre,
-        Descripcion,
-        PrecioCompra,
-        PrecioVenta,
-        StockActual,
-        StockMinimo,
-        Estado
-      FROM Productos
-      ORDER BY IdProducto DESC
+        P.IdProducto,
+        P.Codigo,
+        P.Nombre,
+        P.Descripcion,
+        P.PrecioCompra,
+        P.PrecioVenta,
+        P.StockActual,
+        P.StockMinimo,
+        P.Estado,
+        C.Nombre AS Categoria
+      FROM Productos P
+      LEFT JOIN Categorias C ON P.IdCategoria = C.IdCategoria
+      ORDER BY P.IdProducto DESC
     `);
 
-        res.json({
-            ok: true,
-            data: result.recordset
-        });
-    } catch (error) {
-        res.status(500).json({
-            ok: false,
-            message: "Error al listar productos",
-            error: error.message
-        });
-    }
+    res.json({
+      ok: true,
+      data: result.recordset
+    });
+  } catch (error) {
+    res.status(500).json({
+      ok: false,
+      message: "Error al listar productos",
+      error: error.message
+    });
+  }
 };
 
 const crearProducto = async (req, res) => {

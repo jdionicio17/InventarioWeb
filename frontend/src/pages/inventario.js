@@ -1,39 +1,64 @@
+import api from "../api/api";
 import { renderLayout } from "../components/layout";
+import { exportCSV, exportPrintablePDF } from "../utils/export";
 
-export function renderInventario() {
-    const content = `
+function formatDate(value) {
+  if (!value) return "Sin fecha";
+
+  return new Date(value).toLocaleString("es-GT", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  });
+}
+
+function badgeTipo(tipo) {
+  if (tipo === "SALIDA") {
+    return `<span class="badge output">Salida</span>`;
+  }
+
+  if (tipo === "AJUSTE") {
+    return `<span class="status-badge warning"><i></i>Ajuste</span>`;
+  }
+
+  if (tipo === "DEVOLUCION") {
+    return `<span class="badge entry">Devolución</span>`;
+  }
+
+  return `<span class="badge entry">Entrada</span>`;
+}
+
+export async function renderInventario() {
+  const content = `
     <section class="toolbar-panel">
       <div class="filter-grid inventory">
         <div class="form-group">
-          <label>Rango de fechas</label>
-          <select>
-            <option>Últimos 30 días</option>
-            <option>Este trimestre</option>
-            <option>Últimos 6 meses</option>
-          </select>
+          <label>Buscar</label>
+          <input id="buscarMovimiento" type="text" placeholder="Producto, código o referencia" />
         </div>
 
         <div class="form-group">
           <label>Tipo de movimiento</label>
-          <select>
-            <option>Todos</option>
-            <option>Entrada</option>
-            <option>Salida</option>
-            <option>Ajuste manual</option>
+          <select id="tipoMovimientoFiltro">
+            <option value="">Todos</option>
+            <option value="ENTRADA">Entrada</option>
+            <option value="SALIDA">Salida</option>
+            <option value="AJUSTE">Ajuste manual</option>
+            <option value="DEVOLUCION">Devolución</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label>Categoría</label>
-          <select>
-            <option>Todas las categorías</option>
-            <option>Electrónica</option>
-            <option>Computadoras</option>
-            <option>Accesorios</option>
+          <label>Orden</label>
+          <select id="ordenMovimientoFiltro">
+            <option value="desc">Más recientes</option>
+            <option value="asc">Más antiguos</option>
           </select>
         </div>
 
-        <button class="secondary-button end">
+        <button id="btnAplicarInventario" class="secondary-button end">
           <span class="material-symbols-outlined">filter_alt</span>
           Aplicar filtros
         </button>
@@ -48,113 +73,56 @@ export function renderInventario() {
         </div>
 
         <div class="header-actions">
-          <button class="outline-button">
+          <button id="exportInventarioPdfBtn" class="outline-button">
             <span class="material-symbols-outlined">picture_as_pdf</span>
             PDF
           </button>
 
-          <button class="outline-button">
+          <button id="exportInventarioCsvBtn" class="outline-button">
             <span class="material-symbols-outlined">table_view</span>
             CSV
           </button>
 
-          <button class="primary-button">
+          <button id="nuevoAjusteBtn" class="primary-button">
             <span class="material-symbols-outlined">add</span>
             Nuevo ajuste
           </button>
         </div>
       </div>
 
-      <div class="table-scroll">
-        <table class="modern-table">
-          <thead>
-            <tr>
-              <th>Movimiento</th>
-              <th>Producto</th>
-              <th>Tipo</th>
-              <th>Cantidad</th>
-              <th>Anterior</th>
-              <th>Nuevo stock</th>
-              <th>Responsable</th>
-              <th>Fecha</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            <tr>
-              <td class="code">#MV-92841</td>
-              <td>
-                <div class="product-cell">
-                  <div class="mini-icon"><span class="material-symbols-outlined">laptop_mac</span></div>
-                  <div>
-                    <strong>MacBook Pro 16"</strong>
-                    <small>SKU: LAP-MBP-16</small>
-                  </div>
-                </div>
-              </td>
-              <td><span class="badge entry">Entrada por compra</span></td>
-              <td class="positive">+25</td>
-              <td>140</td>
-              <td><strong>165</strong></td>
-              <td><span class="user-mini">JD</span> Jane Doe</td>
-              <td>24/10/2026 · 14:20</td>
-            </tr>
-
-            <tr>
-              <td class="code">#MV-92839</td>
-              <td>
-                <div class="product-cell">
-                  <div class="mini-icon"><span class="material-symbols-outlined">smartphone</span></div>
-                  <div>
-                    <strong>iPhone 15 Pro</strong>
-                    <small>SKU: PHN-IP15-P</small>
-                  </div>
-                </div>
-              </td>
-              <td><span class="badge output">Salida por venta</span></td>
-              <td class="negative">-12</td>
-              <td>85</td>
-              <td><strong>73</strong></td>
-              <td><span class="user-mini secondary">MS</span> Mark Smith</td>
-              <td>24/10/2026 · 12:45</td>
-            </tr>
-
-            <tr>
-              <td class="code">#MV-92835</td>
-              <td>
-                <div class="product-cell">
-                  <div class="mini-icon"><span class="material-symbols-outlined">headphones</span></div>
-                  <div>
-                    <strong>AirPods Max</strong>
-                    <small>SKU: AUD-APM-01</small>
-                  </div>
-                </div>
-              </td>
-              <td><span class="badge entry">Devolución a stock</span></td>
-              <td class="positive">+2</td>
-              <td>14</td>
-              <td><strong>16</strong></td>
-              <td><span class="user-mini">AS</span> Alex Sterling</td>
-              <td>24/10/2026 · 09:12</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="pagination-row">
-        <p>Mostrando 1 a 10 de 1,248 movimientos</p>
-
-        <div>
-          <button disabled><span class="material-symbols-outlined">chevron_left</span></button>
-          <button class="active">1</button>
-          <button>2</button>
-          <button>3</button>
-          <button><span class="material-symbols-outlined">chevron_right</span></button>
+      <div id="movimientosContainer" class="table-scroll">
+        <div class="loading-state">
+          <span class="material-symbols-outlined">hourglass_empty</span>
+          <p>Cargando movimientos...</p>
         </div>
       </div>
     </section>
 
-    <section class="movement-summary">
+    <section id="resumenInventario" class="movement-summary"></section>
+  `;
+
+  renderLayout({
+    active: "Inventario",
+    title: "Movimientos de inventario",
+    subtitle: "Consulta entradas, salidas, ajustes y auditoría general de stock.",
+    content
+  });
+
+  const movimientosContainer = document.querySelector("#movimientosContainer");
+  const resumenInventario = document.querySelector("#resumenInventario");
+  const buscarMovimiento = document.querySelector("#buscarMovimiento");
+  const tipoMovimientoFiltro = document.querySelector("#tipoMovimientoFiltro");
+  const ordenMovimientoFiltro = document.querySelector("#ordenMovimientoFiltro");
+
+  let movimientos = [];
+  let productos = [];
+
+  function renderResumen(resumen) {
+    const entradas = Number(resumen.TotalEntradas || 0);
+    const salidas = Number(resumen.TotalSalidas || 0);
+    const neto = Number(resumen.FlujoNeto || 0);
+
+    resumenInventario.innerHTML = `
       <article>
         <div class="summary-icon primary">
           <span class="material-symbols-outlined">trending_up</span>
@@ -162,8 +130,8 @@ export function renderInventario() {
 
         <div>
           <p>Entradas del mes</p>
-          <h3>+1,420 unidades</h3>
-          <span class="positive">12.5% de aumento</span>
+          <h3>+${entradas} unidades</h3>
+          <span class="positive">Movimientos de entrada</span>
         </div>
       </article>
 
@@ -174,8 +142,8 @@ export function renderInventario() {
 
         <div>
           <p>Salidas del mes</p>
-          <h3>-842 unidades</h3>
-          <span class="negative">5.2% de disminución</span>
+          <h3>-${salidas} unidades</h3>
+          <span class="negative">Movimientos de salida</span>
         </div>
       </article>
 
@@ -186,17 +154,212 @@ export function renderInventario() {
 
         <div>
           <p>Flujo neto</p>
-          <h3>+578 unidades</h3>
-          <span>Inventario saludable</span>
+          <h3>${neto >= 0 ? "+" : ""}${neto} unidades</h3>
+          <span>${neto >= 0 ? "Inventario saludable" : "Revisar inventario"}</span>
         </div>
       </article>
-    </section>
-  `;
+    `;
+  }
 
-    renderLayout({
-        active: "Inventario",
-        title: "Movimientos de inventario",
-        subtitle: "Consulta entradas, salidas, ajustes y auditoría general de stock.",
-        content
+  function renderTabla(lista) {
+    if (lista.length === 0) {
+      movimientosContainer.innerHTML = `
+        <div class="empty-state">
+          <span class="material-symbols-outlined">warehouse</span>
+          <h3>No hay movimientos registrados</h3>
+          <p>Los movimientos aparecerán cuando registres compras, ventas o ajustes.</p>
+        </div>
+      `;
+      return;
+    }
+
+    movimientosContainer.innerHTML = `
+      <table class="modern-table">
+        <thead>
+          <tr>
+            <th>Movimiento</th>
+            <th>Producto</th>
+            <th>Tipo</th>
+            <th>Cantidad</th>
+            <th>Anterior</th>
+            <th>Nuevo stock</th>
+            <th>Responsable</th>
+            <th>Fecha</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          ${lista.map((movimiento) => `
+            <tr>
+              <td class="code">#MV-${movimiento.IdMovimiento}</td>
+
+              <td>
+                <div class="product-cell">
+                  <div class="mini-icon">
+                    <span class="material-symbols-outlined">inventory_2</span>
+                  </div>
+
+                  <div>
+                    <strong>${movimiento.Producto || "Producto"}</strong>
+                    <small>${movimiento.Codigo || "SIN-COD"}</small>
+                  </div>
+                </div>
+              </td>
+
+              <td>${badgeTipo(movimiento.TipoMovimiento)}</td>
+
+              <td class="${movimiento.TipoMovimiento === "SALIDA" ? "negative" : "positive"}">
+                ${movimiento.TipoMovimiento === "SALIDA" ? "-" : "+"}${movimiento.Cantidad}
+              </td>
+
+              <td>${movimiento.StockAnterior ?? "-"}</td>
+              <td><strong>${movimiento.StockNuevo ?? "-"}</strong></td>
+
+              <td>
+                <span class="user-mini">${String(movimiento.UsuarioResponsable || "AD").substring(0, 2).toUpperCase()}</span>
+                ${movimiento.UsuarioResponsable || "Sistema"}
+              </td>
+
+              <td>${formatDate(movimiento.FechaMovimiento)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+
+      <div class="pagination-row">
+        <p>Mostrando <strong>${lista.length}</strong> movimientos</p>
+      </div>
+    `;
+  }
+
+  function aplicarFiltros() {
+    const texto = buscarMovimiento.value.toLowerCase().trim();
+    const tipo = tipoMovimientoFiltro.value;
+    const orden = ordenMovimientoFiltro.value;
+
+    let filtrados = movimientos.filter((movimiento) => {
+      const producto = String(movimiento.Producto || "").toLowerCase();
+      const codigo = String(movimiento.Codigo || "").toLowerCase();
+      const referencia = String(movimiento.Referencia || "").toLowerCase();
+
+      const coincideTexto = !texto || producto.includes(texto) || codigo.includes(texto) || referencia.includes(texto);
+      const coincideTipo = !tipo || movimiento.TipoMovimiento === tipo;
+
+      return coincideTexto && coincideTipo;
     });
+
+    filtrados = filtrados.sort((a, b) => {
+      const fechaA = new Date(a.FechaMovimiento).getTime();
+      const fechaB = new Date(b.FechaMovimiento).getTime();
+
+      return orden === "asc" ? fechaA - fechaB : fechaB - fechaA;
+    });
+
+    renderTabla(filtrados);
+  }
+
+  function abrirModalAjuste() {
+    const modal = document.createElement("div");
+    modal.className = "modal-backdrop";
+
+    modal.innerHTML = `
+      <div class="modal-card">
+        <h3>Nuevo ajuste de inventario</h3>
+
+        <form id="ajusteForm" class="modal-form">
+          <label>Producto</label>
+          <select id="ajusteProducto" required>
+            ${productos.map((producto) => `
+              <option value="${producto.IdProducto}">
+                ${producto.Nombre} - Stock actual: ${producto.StockActual}
+              </option>
+            `).join("")}
+          </select>
+
+          <label>Tipo de ajuste</label>
+          <select id="ajusteTipo" required>
+            <option value="ENTRADA">Entrada</option>
+            <option value="SALIDA">Salida</option>
+            <option value="AJUSTE">Ajuste manual</option>
+          </select>
+
+          <label>Cantidad</label>
+          <input id="ajusteCantidad" type="number" min="1" value="1" required />
+
+          <label>Observación</label>
+          <textarea id="ajusteObservacion" placeholder="Motivo del ajuste..."></textarea>
+
+          <div class="modal-actions">
+            <button type="button" id="cerrarAjusteModal" class="outline-button">Cancelar</button>
+            <button type="submit" class="primary-button">Guardar ajuste</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    document.querySelector("#cerrarAjusteModal").addEventListener("click", () => {
+      modal.remove();
+    });
+
+    document.querySelector("#ajusteForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+
+      const payload = {
+        idProducto: Number(document.querySelector("#ajusteProducto").value),
+        tipoMovimiento: document.querySelector("#ajusteTipo").value,
+        cantidad: Number(document.querySelector("#ajusteCantidad").value),
+        observacion: document.querySelector("#ajusteObservacion").value.trim()
+      };
+
+      await api.post("/inventario/ajuste", payload);
+
+      modal.remove();
+      await cargarDatos();
+    });
+  }
+
+  async function cargarDatos() {
+    const [movimientosResponse, resumenResponse, productosResponse] = await Promise.all([
+      api.get("/inventario/movimientos"),
+      api.get("/inventario/resumen"),
+      api.get("/productos")
+    ]);
+
+    movimientos = movimientosResponse.data.data || [];
+    productos = productosResponse.data.data || [];
+
+    renderTabla(movimientos);
+    renderResumen(resumenResponse.data.data || {});
+  }
+
+  try {
+    await cargarDatos();
+
+    buscarMovimiento.addEventListener("input", aplicarFiltros);
+    tipoMovimientoFiltro.addEventListener("change", aplicarFiltros);
+    ordenMovimientoFiltro.addEventListener("change", aplicarFiltros);
+    document.querySelector("#btnAplicarInventario").addEventListener("click", aplicarFiltros);
+
+    document.querySelector("#exportInventarioCsvBtn").addEventListener("click", () => {
+      exportCSV("movimientos_inventario.csv", movimientos);
+    });
+
+    document.querySelector("#exportInventarioPdfBtn").addEventListener("click", () => {
+      exportPrintablePDF("Movimientos de inventario", movimientosContainer.innerHTML);
+    });
+
+    document.querySelector("#nuevoAjusteBtn").addEventListener("click", abrirModalAjuste);
+  } catch (error) {
+    movimientosContainer.innerHTML = `
+      <div class="empty-state error">
+        <span class="material-symbols-outlined">error</span>
+        <h3>No se pudieron cargar los movimientos</h3>
+        <p>Verifica que existan las rutas /api/inventario/movimientos, /api/inventario/resumen y /api/inventario/ajuste.</p>
+      </div>
+    `;
+
+    resumenInventario.innerHTML = "";
+  }
 }

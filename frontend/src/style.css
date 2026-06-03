@@ -1718,3 +1718,200 @@ textarea:focus {
     grid-template-columns: 1fr;
   }
 }
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.42);
+  padding: 20px;
+}
+
+.modal-card {
+  width: min(520px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border-soft);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+
+.modal-card h3 {
+  margin: 0 0 18px;
+  font-size: 24px;
+}
+
+.modal-form {
+  display: grid;
+  gap: 10px;
+}
+
+.modal-form label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--outline);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.modal-form input,
+.modal-form select,
+.modal-form textarea {
+  width: 100%;
+  min-height: 42px;
+  color: var(--text);
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 12px;
+  outline: none;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.product-suggestions {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.suggestion-card {
+  min-height: 58px;
+  padding: 10px;
+}
+
+.suggestion-card .mini-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.suggestion-card strong {
+  font-size: 13px;
+}
+
+.suggestion-card span {
+  font-size: 11px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.42);
+  padding: 20px;
+}
+
+.modal-card {
+  width: min(560px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid var(--border-soft);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+  padding: 24px;
+}
+
+.modal-card h3 {
+  margin: 0 0 18px;
+  font-size: 24px;
+}
+
+.modal-form {
+  display: grid;
+  gap: 10px;
+}
+
+.modal-form label {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--outline);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.modal-form input,
+.modal-form select,
+.modal-form textarea,
+.table-input {
+  width: 100%;
+  min-height: 42px;
+  color: var(--text);
+  background: var(--surface-low);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0 12px;
+  outline: none;
+}
+
+.modal-form textarea {
+  padding: 12px;
+  min-height: 90px;
+  resize: vertical;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.toolbar-panel.inner {
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-left: 0;
+  border-right: 0;
+  border-top: 0;
+}
+
+.empty-state.small {
+  min-height: 130px;
+  padding: 24px;
+}
+
+.empty-state.small .material-symbols-outlined {
+  font-size: 38px;
+}
+
+.product-suggestions.compact {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.suggestion-card.compact {
+  min-height: 58px;
+  padding: 10px;
+}
+
+.suggestion-card.compact .mini-icon {
+  width: 34px;
+  height: 34px;
+}
+
+.suggestion-card.compact strong {
+  font-size: 13px;
+}
+
+.suggestion-card.compact span {
+  font-size: 11px;
+}
+
+.table-input {
+  max-width: 130px;
+}
