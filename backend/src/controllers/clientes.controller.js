@@ -1,25 +1,23 @@
-﻿const { getConnection, sql } = require("../config/db");
+﻿const { query } = require("../config/db");
 
 const listarClientes = async (req, res) => {
   try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
+    const result = await query(`
       SELECT 
-        IdCliente,
-        Nombre,
-        Nit,
-        Telefono,
-        Correo,
-        Direccion,
-        Estado
-      FROM Clientes
-      ORDER BY IdCliente DESC
+        idcliente AS "IdCliente",
+        nombre AS "Nombre",
+        nit AS "Nit",
+        telefono AS "Telefono",
+        correo AS "Correo",
+        direccion AS "Direccion",
+        estado AS "Estado"
+      FROM clientes
+      ORDER BY idcliente DESC
     `);
 
     res.json({
       ok: true,
-      data: result.recordset
+      data: result.rows
     });
   } catch (error) {
     res.status(500).json({
@@ -41,20 +39,21 @@ const crearCliente = async (req, res) => {
       });
     }
 
-    const pool = await getConnection();
-
-    await pool.request()
-      .input("Nombre", sql.VarChar(150), nombre)
-      .input("Nit", sql.VarChar(30), nit || "CF")
-      .input("Telefono", sql.VarChar(30), telefono || "")
-      .input("Correo", sql.VarChar(120), correo || "")
-      .input("Direccion", sql.VarChar(255), direccion || "")
-      .query(`
-        INSERT INTO Clientes
-        (Nombre, Nit, Telefono, Correo, Direccion, Estado)
-        VALUES
-        (@Nombre, @Nit, @Telefono, @Correo, @Direccion, 1)
-      `);
+    await query(
+      `
+      INSERT INTO clientes
+      (nombre, nit, telefono, correo, direccion, estado)
+      VALUES
+      ($1, $2, $3, $4, $5, true)
+      `,
+      [
+        nombre,
+        nit || "CF",
+        telefono || "",
+        correo || "",
+        direccion || ""
+      ]
+    );
 
     res.status(201).json({
       ok: true,
@@ -74,28 +73,29 @@ const actualizarCliente = async (req, res) => {
     const { id } = req.params;
     const { nombre, nit, telefono, correo, direccion, estado } = req.body;
 
-    const pool = await getConnection();
-
-    await pool.request()
-      .input("IdCliente", sql.Int, id)
-      .input("Nombre", sql.VarChar(150), nombre)
-      .input("Nit", sql.VarChar(30), nit || "CF")
-      .input("Telefono", sql.VarChar(30), telefono || "")
-      .input("Correo", sql.VarChar(120), correo || "")
-      .input("Direccion", sql.VarChar(255), direccion || "")
-      .input("Estado", sql.Bit, estado === undefined ? 1 : estado)
-      .query(`
-        UPDATE Clientes
-        SET
-          Nombre = @Nombre,
-          Nit = @Nit,
-          Telefono = @Telefono,
-          Correo = @Correo,
-          Direccion = @Direccion,
-          Estado = @Estado,
-          UpdatedAt = GETDATE()
-        WHERE IdCliente = @IdCliente
-      `);
+    await query(
+      `
+      UPDATE clientes
+      SET
+        nombre = $1,
+        nit = $2,
+        telefono = $3,
+        correo = $4,
+        direccion = $5,
+        estado = $6,
+        updatedat = CURRENT_TIMESTAMP
+      WHERE idcliente = $7
+      `,
+      [
+        nombre,
+        nit || "CF",
+        telefono || "",
+        correo || "",
+        direccion || "",
+        estado === undefined ? true : estado,
+        id
+      ]
+    );
 
     res.json({
       ok: true,
@@ -113,15 +113,16 @@ const actualizarCliente = async (req, res) => {
 const eliminarCliente = async (req, res) => {
   try {
     const { id } = req.params;
-    const pool = await getConnection();
 
-    await pool.request()
-      .input("IdCliente", sql.Int, id)
-      .query(`
-        UPDATE Clientes
-        SET Estado = 0, UpdatedAt = GETDATE()
-        WHERE IdCliente = @IdCliente
-      `);
+    await query(
+      `
+      UPDATE clientes
+      SET estado = false,
+          updatedat = CURRENT_TIMESTAMP
+      WHERE idcliente = $1
+      `,
+      [id]
+    );
 
     res.json({
       ok: true,

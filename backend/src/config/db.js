@@ -1,35 +1,43 @@
-﻿const sql = require("mssql");
+﻿const { Pool } = require("pg");
 
 const dbConfig = {
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    server: process.env.DB_SERVER,
-    database: process.env.DB_DATABASE,
-    port: Number(process.env.DB_PORT) || 1433,
-    options: {
-        encrypt: process.env.DB_ENCRYPT === "true",
-        trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE === "true"
-    }
+    host: process.env.DB_HOST || "localhost",
+    port: Number(process.env.DB_PORT) || 5432,
+    database: process.env.DB_DATABASE || "inventarioweb",
+    user: process.env.DB_USER || "postgres",
+    password: process.env.DB_PASSWORD || "",
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000
 };
 
-let pool;
+const pool = new Pool(dbConfig);
 
 const getConnection = async () => {
     try {
-        if (pool) {
-            return pool;
-        }
+        const client = await pool.connect();
+        client.release();
 
-        pool = await sql.connect(dbConfig);
-        console.log("ConexiÃ³n exitosa a SQL Server");
+        console.log("Conexión exitosa a PostgreSQL");
         return pool;
     } catch (error) {
-        console.error("Error al conectar con SQL Server:", error.message);
+        console.error("Error al conectar con PostgreSQL:", error.message);
+        throw error;
+    }
+};
+
+const query = async (text, params = []) => {
+    try {
+        const result = await pool.query(text, params);
+        return result;
+    } catch (error) {
+        console.error("Error ejecutando consulta PostgreSQL:", error.message);
         throw error;
     }
 };
 
 module.exports = {
-    sql,
+    pool,
+    query,
     getConnection
 };

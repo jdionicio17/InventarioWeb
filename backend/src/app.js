@@ -6,8 +6,11 @@ const authRoutes = require("./routes/auth.routes");
 const productosRoutes = require("./routes/productos.routes");
 const clientesRoutes = require("./routes/clientes.routes");
 const ventasRoutes = require("./routes/ventas.routes");
+const usuariosRoutes = require("./routes/usuarios.routes");
+const comprasRoutes = require("./routes/compras.routes");
 const inventarioRoutes = require("./routes/inventario.routes");
 const dashboardRoutes = require("./routes/dashboard.routes");
+const backupsRoutes = require("./routes/backups.routes");
 
 const app = express();
 
@@ -17,31 +20,17 @@ app.use(cors({
 }));
 
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-app.get("/", (req, res) => {
-  res.json({
-    ok: true,
-    message: "Backend InventarioWeb funcionando correctamente",
-    endpoints: {
-      health: "/api/health",
-      database: "/api/db-test",
-      productos: "/api/productos",
-      clientes: "/api/clientes",
-      ventas: "/api/ventas",
-      inventario: "/api/inventario/movimientos",
-      dashboard: "/api/dashboard/resumen"
-    }
-  });
-});
 
 app.use("/api", indexRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/productos", productosRoutes);
 app.use("/api/clientes", clientesRoutes);
 app.use("/api/ventas", ventasRoutes);
+app.use("/api/usuarios", usuariosRoutes);
+app.use("/api/compras", comprasRoutes);
 app.use("/api/inventario", inventarioRoutes);
 app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/backups", backupsRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

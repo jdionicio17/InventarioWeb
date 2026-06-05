@@ -1,37 +1,35 @@
-﻿const { getConnection, sql } = require("../config/db");
+﻿const { query } = require("../config/db");
 
 const listarProductos = async (req, res) => {
-  try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
+    try {
+        const result = await query(`
       SELECT 
-        P.IdProducto,
-        P.Codigo,
-        P.Nombre,
-        P.Descripcion,
-        P.PrecioCompra,
-        P.PrecioVenta,
-        P.StockActual,
-        P.StockMinimo,
-        P.Estado,
-        C.Nombre AS Categoria
-      FROM Productos P
-      LEFT JOIN Categorias C ON P.IdCategoria = C.IdCategoria
-      ORDER BY P.IdProducto DESC
+        p.idproducto AS "IdProducto",
+        p.codigo AS "Codigo",
+        p.nombre AS "Nombre",
+        p.descripcion AS "Descripcion",
+        p.preciocompra AS "PrecioCompra",
+        p.precioventa AS "PrecioVenta",
+        p.stockactual AS "StockActual",
+        p.stockminimo AS "StockMinimo",
+        p.estado AS "Estado",
+        c.nombre AS "Categoria"
+      FROM productos p
+      LEFT JOIN categorias c ON p.idcategoria = c.idcategoria
+      ORDER BY p.idproducto DESC
     `);
 
-    res.json({
-      ok: true,
-      data: result.recordset
-    });
-  } catch (error) {
-    res.status(500).json({
-      ok: false,
-      message: "Error al listar productos",
-      error: error.message
-    });
-  }
+        res.json({
+            ok: true,
+            data: result.rows
+        });
+    } catch (error) {
+        res.status(500).json({
+            ok: false,
+            message: "Error al listar productos",
+            error: error.message
+        });
+    }
 };
 
 const crearProducto = async (req, res) => {
@@ -46,22 +44,30 @@ const crearProducto = async (req, res) => {
             stockMinimo
         } = req.body;
 
-        const pool = await getConnection();
+        if (!codigo || !nombre) {
+            return res.status(400).json({
+                ok: false,
+                message: "Código y nombre son obligatorios"
+            });
+        }
 
-        await pool.request()
-            .input("Codigo", sql.VarChar(50), codigo)
-            .input("Nombre", sql.VarChar(150), nombre)
-            .input("Descripcion", sql.VarChar(255), descripcion || "")
-            .input("PrecioCompra", sql.Decimal(10, 2), precioCompra)
-            .input("PrecioVenta", sql.Decimal(10, 2), precioVenta)
-            .input("StockActual", sql.Int, stockActual || 0)
-            .input("StockMinimo", sql.Int, stockMinimo || 0)
-            .query(`
-        INSERT INTO Productos
-        (Codigo, Nombre, Descripcion, PrecioCompra, PrecioVenta, StockActual, StockMinimo, Estado)
-        VALUES
-        (@Codigo, @Nombre, @Descripcion, @PrecioCompra, @PrecioVenta, @StockActual, @StockMinimo, 1)
-      `);
+        await query(
+            `
+      INSERT INTO productos
+      (codigo, nombre, descripcion, preciocompra, precioventa, stockactual, stockminimo, estado)
+      VALUES
+      ($1, $2, $3, $4, $5, $6, $7, true)
+      `,
+            [
+                codigo,
+                nombre,
+                descripcion || "",
+                precioCompra || 0,
+                precioVenta || 0,
+                stockActual || 0,
+                stockMinimo || 0
+            ]
+        );
 
         res.status(201).json({
             ok: true,
@@ -79,17 +85,29 @@ const crearProducto = async (req, res) => {
 const obtenerProducto = async (req, res) => {
     try {
         const { id } = req.params;
-        const pool = await getConnection();
 
-        const result = await pool.request()
-            .input("IdProducto", sql.Int, id)
-            .query(`
-        SELECT *
-        FROM Productos
-        WHERE IdProducto = @IdProducto
-      `);
+        const result = await query(
+            `
+      SELECT
+        idproducto AS "IdProducto",
+        idcategoria AS "IdCategoria",
+        codigo AS "Codigo",
+        nombre AS "Nombre",
+        descripcion AS "Descripcion",
+        preciocompra AS "PrecioCompra",
+        precioventa AS "PrecioVenta",
+        stockactual AS "StockActual",
+        stockminimo AS "StockMinimo",
+        estado AS "Estado",
+        createdat AS "CreatedAt",
+        updatedat AS "UpdatedAt"
+      FROM productos
+      WHERE idproducto = $1
+      `,
+            [id]
+        );
 
-        if (result.recordset.length === 0) {
+        if (result.rows.length === 0) {
             return res.status(404).json({
                 ok: false,
                 message: "Producto no encontrado"
@@ -98,7 +116,7 @@ const obtenerProducto = async (req, res) => {
 
         res.json({
             ok: true,
-            data: result.recordset[0]
+            data: result.rows[0]
         });
     } catch (error) {
         res.status(500).json({
@@ -122,29 +140,31 @@ const actualizarProducto = async (req, res) => {
             estado
         } = req.body;
 
-        const pool = await getConnection();
-
-        await pool.request()
-            .input("IdProducto", sql.Int, id)
-            .input("Codigo", sql.VarChar(50), codigo)
-            .input("Nombre", sql.VarChar(150), nombre)
-            .input("Descripcion", sql.VarChar(255), descripcion || "")
-            .input("PrecioCompra", sql.Decimal(10, 2), precioCompra)
-            .input("PrecioVenta", sql.Decimal(10, 2), precioVenta)
-            .input("StockMinimo", sql.Int, stockMinimo || 0)
-            .input("Estado", sql.Bit, estado === undefined ? 1 : estado)
-            .query(`
-        UPDATE Productos
-        SET
-          Codigo = @Codigo,
-          Nombre = @Nombre,
-          Descripcion = @Descripcion,
-          PrecioCompra = @PrecioCompra,
-          PrecioVenta = @PrecioVenta,
-          StockMinimo = @StockMinimo,
-          Estado = @Estado
-        WHERE IdProducto = @IdProducto
-      `);
+        await query(
+            `
+      UPDATE productos
+      SET
+        codigo = $1,
+        nombre = $2,
+        descripcion = $3,
+        preciocompra = $4,
+        precioventa = $5,
+        stockminimo = $6,
+        estado = $7,
+        updatedat = CURRENT_TIMESTAMP
+      WHERE idproducto = $8
+      `,
+            [
+                codigo,
+                nombre,
+                descripcion || "",
+                precioCompra || 0,
+                precioVenta || 0,
+                stockMinimo || 0,
+                estado === undefined ? true : estado,
+                id
+            ]
+        );
 
         res.json({
             ok: true,
@@ -162,15 +182,16 @@ const actualizarProducto = async (req, res) => {
 const eliminarProducto = async (req, res) => {
     try {
         const { id } = req.params;
-        const pool = await getConnection();
 
-        await pool.request()
-            .input("IdProducto", sql.Int, id)
-            .query(`
-        UPDATE Productos
-        SET Estado = 0
-        WHERE IdProducto = @IdProducto
-      `);
+        await query(
+            `
+      UPDATE productos
+      SET estado = false,
+          updatedat = CURRENT_TIMESTAMP
+      WHERE idproducto = $1
+      `,
+            [id]
+        );
 
         res.json({
             ok: true,

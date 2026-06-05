@@ -1,25 +1,23 @@
-const { getConnection, sql } = require("../config/db");
+const { pool } = require("../config/db");
 
 const listarCompras = async (req, res) => {
   try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
+    const result = await pool.query(`
       SELECT 
-        C.IdCompra,
-        C.FechaCompra,
-        C.Total,
-        C.Estado,
-        C.Observaciones,
-        P.Nombre AS Proveedor
-      FROM Compras C
-      LEFT JOIN Proveedores P ON C.IdProveedor = P.IdProveedor
-      ORDER BY C.IdCompra DESC
+        c.idcompra AS "IdCompra",
+        c.fechacompra AS "FechaCompra",
+        c.total AS "Total",
+        c.estado AS "Estado",
+        c.observaciones AS "Observaciones",
+        p.nombre AS "Proveedor"
+      FROM compras c
+      LEFT JOIN proveedores p ON c.idproveedor = p.idproveedor
+      ORDER BY c.idcompra DESC
     `);
 
     res.json({
       ok: true,
-      data: result.recordset
+      data: result.rows
     });
   } catch (error) {
     res.status(500).json({
@@ -31,20 +29,19 @@ const listarCompras = async (req, res) => {
 };
 
 const registrarCompra = async (req, res) => {
-  const pool = await getConnection();
-  const transaction = new sql.Transaction(pool);
+  const { idProveedor, productos, observaciones } = req.body;
+
+  if (!productos || productos.length === 0) {
+    return res.status(400).json({
+      ok: false,
+      message: "Debe agregar al menos un producto a la compra"
+    });
+  }
+
+  const client = await pool.connect();
 
   try {
-    const { idProveedor, productos, observaciones } = req.body;
-
-    if (!productos || productos.length === 0) {
-      return res.status(400).json({
-        ok: false,
-        message: "Debe agregar al menos un producto a la compra"
-      });
-    }
-
-    await transaction.begin();
+    await client.query("BEGIN");
 
     let totalCompra = 0;
 
@@ -52,71 +49,89 @@ const registrarCompra = async (req, res) => {
       totalCompra += Number(item.precioUnitario) * Number(item.cantidad);
     }
 
-    const compraResult = await new sql.Request(transaction)
-      .input("IdProveedor", sql.Int, idProveedor || null)
-      .input("Total", sql.Decimal(10, 2), totalCompra)
-      .input("Observaciones", sql.VarChar(255), observaciones || "")
-      .query(`
-        INSERT INTO Compras
-        (IdProveedor, FechaCompra, Total, Estado, Observaciones)
-        OUTPUT INSERTED.IdCompra
-        VALUES
-        (@IdProveedor, GETDATE(), @Total, 1, @Observaciones)
-      `);
+    const compraResult = await client.query(
+      `
+      INSERT INTO compras
+      (idproveedor, fechacompra, total, estado, observaciones)
+      VALUES
+      ($1, CURRENT_TIMESTAMP, $2, true, $3)
+      RETURNING idcompra AS "IdCompra"
+      `,
+      [
+        idProveedor || null,
+        totalCompra,
+        observaciones || ""
+      ]
+    );
 
-    const idCompra = compraResult.recordset[0].IdCompra;
+    const idCompra = compraResult.rows[0].IdCompra;
 
     for (const item of productos) {
-      const subtotal = Number(item.precioUnitario) * Number(item.cantidad);
+      const cantidad = Number(item.cantidad);
+      const precioUnitario = Number(item.precioUnitario);
+      const subtotal = precioUnitario * cantidad;
 
-      const stockResult = await new sql.Request(transaction)
-        .input("IdProducto", sql.Int, item.idProducto)
-        .query(`
-          SELECT StockActual
-          FROM Productos
-          WHERE IdProducto = @IdProducto
-        `);
+      const stockResult = await client.query(
+        `
+        SELECT stockactual AS "StockActual"
+        FROM productos
+        WHERE idproducto = $1
+        FOR UPDATE
+        `,
+        [item.idProducto]
+      );
 
-      const stockAnterior = stockResult.recordset[0]?.StockActual || 0;
-      const stockNuevo = stockAnterior + Number(item.cantidad);
+      if (stockResult.rows.length === 0) {
+        throw new Error(`Producto no encontrado: ${item.idProducto}`);
+      }
 
-      await new sql.Request(transaction)
-        .input("IdCompra", sql.Int, idCompra)
-        .input("IdProducto", sql.Int, item.idProducto)
-        .input("Cantidad", sql.Int, item.cantidad)
-        .input("PrecioUnitario", sql.Decimal(10, 2), item.precioUnitario)
-        .input("Subtotal", sql.Decimal(10, 2), subtotal)
-        .query(`
-          INSERT INTO DetalleCompras
-          (IdCompra, IdProducto, Cantidad, PrecioUnitario, Subtotal)
-          VALUES
-          (@IdCompra, @IdProducto, @Cantidad, @PrecioUnitario, @Subtotal)
-        `);
+      const stockAnterior = Number(stockResult.rows[0].StockActual);
+      const stockNuevo = stockAnterior + cantidad;
 
-      await new sql.Request(transaction)
-        .input("IdProducto", sql.Int, item.idProducto)
-        .input("Cantidad", sql.Int, item.cantidad)
-        .query(`
-          UPDATE Productos
-          SET StockActual = StockActual + @Cantidad
-          WHERE IdProducto = @IdProducto
-        `);
+      await client.query(
+        `
+        INSERT INTO detallecompras
+        (idcompra, idproducto, cantidad, preciounitario, subtotal)
+        VALUES
+        ($1, $2, $3, $4, $5)
+        `,
+        [
+          idCompra,
+          item.idProducto,
+          cantidad,
+          precioUnitario,
+          subtotal
+        ]
+      );
 
-      await new sql.Request(transaction)
-        .input("IdProducto", sql.Int, item.idProducto)
-        .input("Cantidad", sql.Int, item.cantidad)
-        .input("StockAnterior", sql.Int, stockAnterior)
-        .input("StockNuevo", sql.Int, stockNuevo)
-        .input("Referencia", sql.VarChar(100), `COMPRA-${idCompra}`)
-        .query(`
-          INSERT INTO InventarioMovimientos
-          (IdProducto, TipoMovimiento, Cantidad, StockAnterior, StockNuevo, FechaMovimiento, Referencia, Observacion)
-          VALUES
-          (@IdProducto, 'ENTRADA', @Cantidad, @StockAnterior, @StockNuevo, GETDATE(), @Referencia, 'Entrada por compra')
-        `);
+      await client.query(
+        `
+        UPDATE productos
+        SET stockactual = stockactual + $1,
+            updatedat = CURRENT_TIMESTAMP
+        WHERE idproducto = $2
+        `,
+        [cantidad, item.idProducto]
+      );
+
+      await client.query(
+        `
+        INSERT INTO inventariomovimientos
+        (idproducto, tipomovimiento, cantidad, stockanterior, stocknuevo, fechamovimiento, referencia, observacion)
+        VALUES
+        ($1, 'ENTRADA', $2, $3, $4, CURRENT_TIMESTAMP, $5, 'Entrada por compra')
+        `,
+        [
+          item.idProducto,
+          cantidad,
+          stockAnterior,
+          stockNuevo,
+          `COMPRA-${idCompra}`
+        ]
+      );
     }
 
-    await transaction.commit();
+    await client.query("COMMIT");
 
     res.status(201).json({
       ok: true,
@@ -125,13 +140,15 @@ const registrarCompra = async (req, res) => {
       total: totalCompra
     });
   } catch (error) {
-    await transaction.rollback();
+    await client.query("ROLLBACK");
 
     res.status(500).json({
       ok: false,
-      message: "Error al registrar compra. Se ejecuto rollback.",
+      message: "Error al registrar compra. Se ejecutó rollback.",
       error: error.message
     });
+  } finally {
+    client.release();
   }
 };
 

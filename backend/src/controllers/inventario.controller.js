@@ -1,32 +1,31 @@
-const { getConnection, sql } = require("../config/db");
+const { pool } = require("../config/db");
 
 const listarMovimientos = async (req, res) => {
   try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
-      SELECT TOP 100
-        M.IdMovimiento,
-        M.IdProducto,
-        M.TipoMovimiento,
-        M.Cantidad,
-        M.StockAnterior,
-        M.StockNuevo,
-        M.FechaMovimiento,
-        M.Referencia,
-        M.Observacion,
-        P.Codigo,
-        P.Nombre AS Producto,
-        U.Nombre AS UsuarioResponsable
-      FROM InventarioMovimientos M
-      INNER JOIN Productos P ON M.IdProducto = P.IdProducto
-      LEFT JOIN Usuarios U ON M.IdUsuario = U.IdUsuario
-      ORDER BY M.FechaMovimiento DESC
+    const result = await pool.query(`
+      SELECT
+        m.idmovimiento AS "IdMovimiento",
+        m.idproducto AS "IdProducto",
+        m.tipomovimiento AS "TipoMovimiento",
+        m.cantidad AS "Cantidad",
+        m.stockanterior AS "StockAnterior",
+        m.stocknuevo AS "StockNuevo",
+        m.fechamovimiento AS "FechaMovimiento",
+        m.referencia AS "Referencia",
+        m.observacion AS "Observacion",
+        p.codigo AS "Codigo",
+        p.nombre AS "Producto",
+        u.nombre AS "UsuarioResponsable"
+      FROM inventariomovimientos m
+      INNER JOIN productos p ON m.idproducto = p.idproducto
+      LEFT JOIN usuarios u ON m.idusuario = u.idusuario
+      ORDER BY m.fechamovimiento DESC
+      LIMIT 100
     `);
 
     res.json({
       ok: true,
-      data: result.recordset
+      data: result.rows
     });
   } catch (error) {
     res.status(500).json({
@@ -39,23 +38,23 @@ const listarMovimientos = async (req, res) => {
 
 const obtenerResumenInventario = async (req, res) => {
   try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
+    const result = await pool.query(`
       SELECT
-        ISNULL(SUM(CASE WHEN TipoMovimiento IN ('ENTRADA', 'DEVOLUCION') THEN Cantidad ELSE 0 END), 0) AS TotalEntradas,
-        ISNULL(SUM(CASE WHEN TipoMovimiento = 'SALIDA' THEN Cantidad ELSE 0 END), 0) AS TotalSalidas,
-        ISNULL(SUM(CASE WHEN TipoMovimiento IN ('ENTRADA', 'DEVOLUCION') THEN Cantidad ELSE 0 END), 0)
-        -
-        ISNULL(SUM(CASE WHEN TipoMovimiento = 'SALIDA' THEN Cantidad ELSE 0 END), 0) AS FlujoNeto
-      FROM InventarioMovimientos
-      WHERE MONTH(FechaMovimiento) = MONTH(GETDATE())
-        AND YEAR(FechaMovimiento) = YEAR(GETDATE())
+        COALESCE(SUM(CASE WHEN tipomovimiento IN ('ENTRADA', 'DEVOLUCION') THEN cantidad ELSE 0 END), 0)::int AS "TotalEntradas",
+        COALESCE(SUM(CASE WHEN tipomovimiento = 'SALIDA' THEN cantidad ELSE 0 END), 0)::int AS "TotalSalidas",
+        (
+          COALESCE(SUM(CASE WHEN tipomovimiento IN ('ENTRADA', 'DEVOLUCION') THEN cantidad ELSE 0 END), 0)
+          -
+          COALESCE(SUM(CASE WHEN tipomovimiento = 'SALIDA' THEN cantidad ELSE 0 END), 0)
+        )::int AS "FlujoNeto"
+      FROM inventariomovimientos
+      WHERE fechamovimiento >= date_trunc('month', CURRENT_DATE)
+        AND fechamovimiento < date_trunc('month', CURRENT_DATE) + interval '1 month'
     `);
 
     res.json({
       ok: true,
-      data: result.recordset[0]
+      data: result.rows[0]
     });
   } catch (error) {
     res.status(500).json({
@@ -67,57 +66,58 @@ const obtenerResumenInventario = async (req, res) => {
 };
 
 const registrarAjusteInventario = async (req, res) => {
-  const pool = await getConnection();
-  const transaction = new sql.Transaction(pool);
+  const {
+    idProducto,
+    tipoMovimiento,
+    cantidad,
+    observacion
+  } = req.body;
+
+  if (!idProducto || !tipoMovimiento || !cantidad) {
+    return res.status(400).json({
+      ok: false,
+      message: "Producto, tipo de movimiento y cantidad son obligatorios"
+    });
+  }
+
+  if (!["ENTRADA", "SALIDA", "AJUSTE", "DEVOLUCION"].includes(tipoMovimiento)) {
+    return res.status(400).json({
+      ok: false,
+      message: "Tipo de movimiento no valido"
+    });
+  }
+
+  if (Number(cantidad) <= 0) {
+    return res.status(400).json({
+      ok: false,
+      message: "La cantidad debe ser mayor a cero"
+    });
+  }
+
+  const client = await pool.connect();
 
   try {
-    const {
-      idProducto,
-      tipoMovimiento,
-      cantidad,
-      observacion
-    } = req.body;
+    await client.query("BEGIN");
 
-    if (!idProducto || !tipoMovimiento || !cantidad) {
-      return res.status(400).json({
-        ok: false,
-        message: "Producto, tipo de movimiento y cantidad son obligatorios"
-      });
-    }
+    const productoResult = await client.query(
+      `
+      SELECT 
+        idproducto AS "IdProducto",
+        nombre AS "Nombre",
+        stockactual AS "StockActual"
+      FROM productos
+      WHERE idproducto = $1
+        AND estado = true
+      FOR UPDATE
+      `,
+      [idProducto]
+    );
 
-    if (!["ENTRADA", "SALIDA", "AJUSTE", "DEVOLUCION"].includes(tipoMovimiento)) {
-      return res.status(400).json({
-        ok: false,
-        message: "Tipo de movimiento no valido"
-      });
-    }
-
-    if (Number(cantidad) <= 0) {
-      return res.status(400).json({
-        ok: false,
-        message: "La cantidad debe ser mayor a cero"
-      });
-    }
-
-    await transaction.begin();
-
-    const productoResult = await new sql.Request(transaction)
-      .input("IdProducto", sql.Int, idProducto)
-      .query(`
-        SELECT 
-          IdProducto,
-          Nombre,
-          StockActual
-        FROM Productos
-        WHERE IdProducto = @IdProducto
-          AND Estado = 1
-      `);
-
-    if (productoResult.recordset.length === 0) {
+    if (productoResult.rows.length === 0) {
       throw new Error("Producto no encontrado o inactivo");
     }
 
-    const producto = productoResult.recordset[0];
+    const producto = productoResult.rows[0];
     const stockAnterior = Number(producto.StockActual);
     let stockNuevo = stockAnterior;
 
@@ -137,32 +137,35 @@ const registrarAjusteInventario = async (req, res) => {
       stockNuevo = Number(cantidad);
     }
 
-    await new sql.Request(transaction)
-      .input("IdProducto", sql.Int, idProducto)
-      .input("StockNuevo", sql.Int, stockNuevo)
-      .query(`
-        UPDATE Productos
-        SET StockActual = @StockNuevo,
-            UpdatedAt = GETDATE()
-        WHERE IdProducto = @IdProducto
-      `);
+    await client.query(
+      `
+      UPDATE productos
+      SET stockactual = $1,
+          updatedat = CURRENT_TIMESTAMP
+      WHERE idproducto = $2
+      `,
+      [stockNuevo, idProducto]
+    );
 
-    await new sql.Request(transaction)
-      .input("IdProducto", sql.Int, idProducto)
-      .input("TipoMovimiento", sql.VarChar(20), tipoMovimiento)
-      .input("Cantidad", sql.Int, cantidad)
-      .input("StockAnterior", sql.Int, stockAnterior)
-      .input("StockNuevo", sql.Int, stockNuevo)
-      .input("Referencia", sql.VarChar(100), "AJUSTE-MANUAL")
-      .input("Observacion", sql.VarChar(255), observacion || "Ajuste manual de inventario")
-      .query(`
-        INSERT INTO InventarioMovimientos
-        (IdProducto, TipoMovimiento, Cantidad, StockAnterior, StockNuevo, FechaMovimiento, Referencia, Observacion)
-        VALUES
-        (@IdProducto, @TipoMovimiento, @Cantidad, @StockAnterior, @StockNuevo, GETDATE(), @Referencia, @Observacion)
-      `);
+    await client.query(
+      `
+      INSERT INTO inventariomovimientos
+      (idproducto, tipomovimiento, cantidad, stockanterior, stocknuevo, fechamovimiento, referencia, observacion)
+      VALUES
+      ($1, $2, $3, $4, $5, CURRENT_TIMESTAMP, $6, $7)
+      `,
+      [
+        idProducto,
+        tipoMovimiento,
+        cantidad,
+        stockAnterior,
+        stockNuevo,
+        "AJUSTE-MANUAL",
+        observacion || "Ajuste manual de inventario"
+      ]
+    );
 
-    await transaction.commit();
+    await client.query("COMMIT");
 
     res.status(201).json({
       ok: true,
@@ -175,13 +178,15 @@ const registrarAjusteInventario = async (req, res) => {
       }
     });
   } catch (error) {
-    await transaction.rollback();
+    await client.query("ROLLBACK");
 
     res.status(500).json({
       ok: false,
-      message: "Error al registrar ajuste de inventario. Se ejecuto rollback.",
+      message: "Error al registrar ajuste de inventario. Se ejecutó rollback.",
       error: error.message
     });
+  } finally {
+    client.release();
   }
 };
 

@@ -1,26 +1,24 @@
-const { getConnection, sql } = require("../config/db");
+const { query } = require("../config/db");
 
 const listarBackups = async (req, res) => {
   try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
+    const result = await query(`
       SELECT 
-        IdBackup,
-        FechaBackup,
-        TipoBackup,
-        BaseDatos,
-        RutaArchivo,
-        UsuarioResponsable,
-        Estado,
-        Observacion
-      FROM BackupsLog
-      ORDER BY FechaBackup DESC
+        idbackup AS "IdBackup",
+        fechabackup AS "FechaBackup",
+        tipobackup AS "TipoBackup",
+        basedatos AS "BaseDatos",
+        rutaarchivo AS "RutaArchivo",
+        usuarioresponsable AS "UsuarioResponsable",
+        estado AS "Estado",
+        observacion AS "Observacion"
+      FROM backupslog
+      ORDER BY fechabackup DESC
     `);
 
     res.json({
       ok: true,
-      data: result.recordset
+      data: result.rows
     });
   } catch (error) {
     res.status(500).json({
@@ -33,22 +31,29 @@ const listarBackups = async (req, res) => {
 
 const registrarBackup = async (req, res) => {
   try {
-    const { tipoBackup, rutaArchivo, usuarioResponsable, estado, observacion } = req.body;
+    const {
+      tipoBackup,
+      rutaArchivo,
+      usuarioResponsable,
+      estado,
+      observacion
+    } = req.body;
 
-    const pool = await getConnection();
-
-    await pool.request()
-      .input("TipoBackup", sql.VarChar(50), tipoBackup || "MANUAL")
-      .input("RutaArchivo", sql.VarChar(500), rutaArchivo || "")
-      .input("UsuarioResponsable", sql.VarChar(150), usuarioResponsable || "Administrador")
-      .input("Estado", sql.VarChar(30), estado || "EXITOSO")
-      .input("Observacion", sql.VarChar(255), observacion || "")
-      .query(`
-        INSERT INTO BackupsLog
-        (TipoBackup, BaseDatos, RutaArchivo, UsuarioResponsable, Estado, Observacion)
-        VALUES
-        (@TipoBackup, 'InventarioWeb', @RutaArchivo, @UsuarioResponsable, @Estado, @Observacion)
-      `);
+    await query(
+      `
+      INSERT INTO backupslog
+      (tipobackup, basedatos, rutaarchivo, usuarioresponsable, estado, observacion)
+      VALUES
+      ($1, 'InventarioWeb', $2, $3, $4, $5)
+      `,
+      [
+        tipoBackup || "MANUAL",
+        rutaArchivo || "",
+        usuarioResponsable || "Administrador",
+        estado || "EXITOSO",
+        observacion || ""
+      ]
+    );
 
     res.status(201).json({
       ok: true,

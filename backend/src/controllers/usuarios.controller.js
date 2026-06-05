@@ -1,26 +1,24 @@
 const bcrypt = require("bcryptjs");
-const { getConnection, sql } = require("../config/db");
+const { query } = require("../config/db");
 
 const listarUsuarios = async (req, res) => {
   try {
-    const pool = await getConnection();
-
-    const result = await pool.request().query(`
+    const result = await query(`
       SELECT 
-        U.IdUsuario,
-        U.Nombre,
-        U.Usuario,
-        U.Correo,
-        U.Estado,
-        R.Nombre AS Rol
-      FROM Usuarios U
-      INNER JOIN Roles R ON U.IdRol = R.IdRol
-      ORDER BY U.IdUsuario DESC
+        u.idusuario AS "IdUsuario",
+        u.nombre AS "Nombre",
+        u.usuario AS "Usuario",
+        u.correo AS "Correo",
+        u.estado AS "Estado",
+        r.nombre AS "Rol"
+      FROM usuarios u
+      INNER JOIN roles r ON u.idrol = r.idrol
+      ORDER BY u.idusuario DESC
     `);
 
     res.json({
       ok: true,
-      data: result.recordset
+      data: result.rows
     });
   } catch (error) {
     res.status(500).json({
@@ -43,20 +41,22 @@ const crearUsuario = async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
-    const pool = await getConnection();
 
-    await pool.request()
-      .input("IdRol", sql.Int, idRol || 2)
-      .input("Nombre", sql.VarChar(150), nombre)
-      .input("Usuario", sql.VarChar(80), usuario)
-      .input("Correo", sql.VarChar(150), correo || "")
-      .input("PasswordHash", sql.VarChar(255), passwordHash)
-      .query(`
-        INSERT INTO Usuarios
-        (IdRol, Nombre, Usuario, Correo, PasswordHash, Estado)
-        VALUES
-        (@IdRol, @Nombre, @Usuario, @Correo, @PasswordHash, 1)
-      `);
+    await query(
+      `
+      INSERT INTO usuarios
+      (idrol, nombre, usuario, correo, passwordhash, estado)
+      VALUES
+      ($1, $2, $3, $4, $5, true)
+      `,
+      [
+        idRol || 2,
+        nombre,
+        usuario,
+        correo || "",
+        passwordHash
+      ]
+    );
 
     res.status(201).json({
       ok: true,
@@ -76,24 +76,25 @@ const actualizarUsuario = async (req, res) => {
     const { id } = req.params;
     const { nombre, correo, idRol, estado } = req.body;
 
-    const pool = await getConnection();
-
-    await pool.request()
-      .input("IdUsuario", sql.Int, id)
-      .input("IdRol", sql.Int, idRol || 2)
-      .input("Nombre", sql.VarChar(150), nombre)
-      .input("Correo", sql.VarChar(150), correo || "")
-      .input("Estado", sql.Bit, estado === undefined ? 1 : estado)
-      .query(`
-        UPDATE Usuarios
-        SET 
-          IdRol = @IdRol,
-          Nombre = @Nombre,
-          Correo = @Correo,
-          Estado = @Estado,
-          UpdatedAt = GETDATE()
-        WHERE IdUsuario = @IdUsuario
-      `);
+    await query(
+      `
+      UPDATE usuarios
+      SET 
+        idrol = $1,
+        nombre = $2,
+        correo = $3,
+        estado = $4,
+        updatedat = CURRENT_TIMESTAMP
+      WHERE idusuario = $5
+      `,
+      [
+        idRol || 2,
+        nombre,
+        correo || "",
+        estado === undefined ? true : estado,
+        id
+      ]
+    );
 
     res.json({
       ok: true,
@@ -111,15 +112,16 @@ const actualizarUsuario = async (req, res) => {
 const eliminarUsuario = async (req, res) => {
   try {
     const { id } = req.params;
-    const pool = await getConnection();
 
-    await pool.request()
-      .input("IdUsuario", sql.Int, id)
-      .query(`
-        UPDATE Usuarios
-        SET Estado = 0, UpdatedAt = GETDATE()
-        WHERE IdUsuario = @IdUsuario
-      `);
+    await query(
+      `
+      UPDATE usuarios
+      SET estado = false,
+          updatedat = CURRENT_TIMESTAMP
+      WHERE idusuario = $1
+      `,
+      [id]
+    );
 
     res.json({
       ok: true,

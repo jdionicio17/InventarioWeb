@@ -1,5 +1,5 @@
 ﻿const { Router } = require("express");
-const { getConnection } = require("../config/db");
+const { query } = require("../config/db");
 
 const router = Router();
 
@@ -12,18 +12,19 @@ router.get("/health", async (req, res) => {
 
 router.get("/db-test", async (req, res) => {
   try {
-    const pool = await getConnection();
-    const result = await pool.request().query("SELECT GETDATE() AS fechaServidor");
+    const result = await query(`
+      SELECT CURRENT_TIMESTAMP AS "fechaServidor"
+    `);
 
     res.json({
       ok: true,
-      message: "Conexion a SQL Server correcta",
-      data: result.recordset[0]
+      message: "Conexión a PostgreSQL correcta",
+      data: result.rows[0]
     });
   } catch (error) {
     res.status(500).json({
       ok: false,
-      message: "Error al conectar con SQL Server",
+      message: "Error al conectar con PostgreSQL",
       error: error.message
     });
   }
